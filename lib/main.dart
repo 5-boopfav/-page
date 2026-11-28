@@ -130,11 +130,8 @@ class _BookBackContentCurlPageState extends State<BookBackContentCurlPage>
 
     final shouldComplete = _curlProgress >= 0.38;
     if (shouldComplete) {
-      await _animController.animateTo(
-        1.0,
-        from: _curlProgress,
-        curve: Curves.easeOutCubic,
-      );
+      _animController.value = _curlProgress;
+      await _animController.animateTo(1.0, curve: Curves.easeOutCubic);
       setState(() {
         if (_isForwardCurl && _canGoNext) {
           _currentIndex++;
@@ -145,14 +142,12 @@ class _BookBackContentCurlPageState extends State<BookBackContentCurlPage>
       });
       _animController.value = 0.0;
     } else {
-      await _animController.animateTo(
-        0.0,
-        from: _curlProgress,
-        curve: Curves.easeInCubic,
-      );
+      _animController.value = _curlProgress;
+      await _animController.animateTo(0.0, curve: Curves.easeInCubic);
       setState(() {
         _curlProgress = 0.0;
       });
+      _animController.value = 0.0;
     }
   }
 
@@ -161,7 +156,8 @@ class _BookBackContentCurlPageState extends State<BookBackContentCurlPage>
     if (_animController.isAnimating) return;
 
     _isForwardCurl = forward;
-    await _animController.animateTo(1.0, from: 0.0, curve: Curves.easeInOutCubic);
+    _animController.value = 0.0;
+    await _animController.animateTo(1.0, curve: Curves.easeInOutCubic);
     setState(() {
       _currentIndex = targetIndex;
       _curlProgress = 0.0;
@@ -408,200 +404,4 @@ class _BookBackContentCurlPageState extends State<BookBackContentCurlPage>
         ],
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 56, 22, 88),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              title,
-              style: const TextStyle(
-                fontSize: 21,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF2B2118),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              body,
-              style: const TextStyle(
-                fontSize: 19,
-                height: 1.8,
-                color: Color(0xFF1E1E1E),
-              ),
-            ),
-            const Spacer(),
-            Center(
-              child: Text(
-                '$pageNumber / $totalPages',
-                style: const TextStyle(
-                  fontSize: 14,
-                  color: Color(0xFF6E5D4F),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CornerHintBadge extends StatelessWidget {
-  final IconData icon;
-  final String label;
-
-  const _CornerHintBadge({
-    required this.icon,
-    required this.label,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: const Color(0x22000000),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: const Color(0xFF5A4A3B)),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 11,
-              color: Color(0xFF5A4A3B),
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-Path _buildCurlRegionPath(Size size, double progress, bool fromTopLeft) {
-  final left = 12.0;
-  final top = 12.0;
-  final right = size.width - 12.0;
-  final bottom = size.height - 12.0;
-  final w = math.max(1.0, right - left);
-  final h = math.max(1.0, bottom - top);
-
-  final foldSpan = (w * 0.92 * progress).clamp(24.0, w);
-  final verticalSpan =
-      (h * 0.58 * math.sin((progress * math.pi * 0.6).clamp(0.05, math.pi * 0.5)))
-          .clamp(32.0, h * 0.72);
-
-  if (fromTopLeft) {
-    final p1 = Offset(left + foldSpan, top);
-    final p2 = Offset(left, top + verticalSpan);
-    final ctrl = Offset(left + foldSpan * 0.58, top + verticalSpan * 0.58);
-
-    return Path()
-      ..moveTo(left, top)
-      ..lineTo(p1.dx, p1.dy)
-      ..quadraticBezierTo(ctrl.dx, ctrl.dy, p2.dx, p2.dy)
-      ..close();
-  } else {
-    final p1 = Offset(right - foldSpan, top);
-    final p2 = Offset(right, top + verticalSpan);
-    final ctrl = Offset(right - foldSpan * 0.58, top + verticalSpan * 0.58);
-
-    return Path()
-      ..moveTo(right, top)
-      ..lineTo(p1.dx, p1.dy)
-      ..quadraticBezierTo(ctrl.dx, ctrl.dy, p2.dx, p2.dy)
-      ..close();
-  }
-}
-
-class _CurledBackClipper extends CustomClipper<Path> {
-  final double progress;
-  final bool fromTopLeft;
-
-  _CurledBackClipper({
-    required this.progress,
-    required this.fromTopLeft,
-  });
-
-  @override
-  Path getClip(Size size) {
-    if (progress <= 0.005) {
-      return Path();
-    }
-    return _buildCurlRegionPath(size, progress, fromTopLeft);
-  }
-
-  @override
-  bool shouldReclip(covariant _CurledBackClipper oldClipper) {
-    return oldClipper.progress != progress ||
-        oldClipper.fromTopLeft != fromTopLeft;
-  }
-}
-
-class _RemainingFrontClipper extends CustomClipper<Path> {
-  final double progress;
-  final bool fromTopLeft;
-
-  _RemainingFrontClipper({
-    required this.progress,
-    required this.fromTopLeft,
-  });
-
-  @override
-  Path getClip(Size size) {
-    final full = Path()..addRect(Offset.zero & size);
-    if (progress <= 0.005) {
-      return full;
-    }
-    final curlPath = _buildCurlRegionPath(size, progress, fromTopLeft);
-    return Path.combine(PathOperation.difference, full, curlPath);
-  }
-
-  @override
-  bool shouldReclip(covariant _RemainingFrontClipper oldClipper) {
-    return oldClipper.progress != progress ||
-        oldClipper.fromTopLeft != fromTopLeft;
-  }
-}
-
-class _FoldCreasePainter extends CustomPainter {
-  final double progress;
-  final bool fromTopLeft;
-
-  _FoldCreasePainter({
-    required this.progress,
-    required this.fromTopLeft,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (progress <= 0.005) return;
-
-    final curlPath = _buildCurlRegionPath(size, progress, fromTopLeft);
-    final shadowPaint = Paint()
-      ..color = Colors.black.withValues(alpha: (0.35 * progress).clamp(0.0, 0.45))
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12);
-
-    canvas.drawPath(
-      curlPath.shift(Offset(fromTopLeft ? 5 : -5, 6)),
-      shadowPaint,
-    );
-
-    final edgePaint = Paint()
-      ..color = const Color(0xFF5A4632).withValues(alpha: 0.45)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-
-    canvas.drawPath(curlPath, edgePaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _FoldCreasePainter oldDelegate) {
-    return oldDelegate.progress != progress ||
-        oldDelegate.fromTopLeft != fromTopLeft;
-  }
-}
+        padding: const EdgeInsets.fromLTR
